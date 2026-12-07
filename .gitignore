@@ -221,3 +221,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# EduFlow local data and backups
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
+backups/
+exports/
