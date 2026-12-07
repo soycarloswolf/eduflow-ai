@@ -9,8 +9,7 @@ import sqlite3
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from urllib.request import Request, urlopen
-from urllib.error import URLError
+from http.client import HTTPConnection, HTTPException
 
 import click
 from flask import Flask, g, request, redirect, url_for, render_template, session, abort, flash, Response
@@ -67,10 +66,17 @@ def local_summary(model, facts):
               "No inventes datos, no identifiques estudiantes ni recomiendes sanciones. "
               "Distingue hechos de sugerencias. Datos: " + json.dumps(facts))
     payload = json.dumps({"model": model, "prompt": prompt, "stream": False}).encode()
-    req = Request("http://127.0.0.1:11434/api/generate", data=payload,
-                  headers={"Content-Type": "application/json"})
-    with urlopen(req, timeout=30) as response:
-        data = json.loads(response.read(262145))
+    connection = HTTPConnection("127.0.0.1", 11434, timeout=30)
+    try:
+        connection.request("POST", "/api/generate", body=payload,
+                           headers={"Content-Type": "application/json"})
+        response = connection.getresponse()
+        raw = response.read(262145)
+        if response.status != 200 or len(raw) > 262144:
+            raise ValueError("Invalid model response")
+        data = json.loads(raw)
+    finally:
+        connection.close()
     text = data.get("response")
     if not isinstance(text, str) or not text.strip():
         raise ValueError("Empty model response")
@@ -371,7 +377,7 @@ def create_app(config=None):
         writer=csv.writer(out)
         writer.writerow(["Estudiante","Periodo","Pensión (PEN)","Pagado (PEN)","Saldo (PEN)"])
         for row in fee_rows():
-            writer.writerow([csv_text(row["name"]),row["period"],fmt(row["cents"]),fmt(row["paid"]),fmt(row["cents"]-row["paid"])])
+            writer.writerow([csv_text(row["name"]),csv_text(row["period"]),fmt(row["cents"]),fmt(row["paid"]),fmt(row["cents"]-row["paid"])])
         return Response("\ufeff"+out.getvalue(),content_type="text/csv; charset=utf-8",
                         headers={"Content-Disposition":"attachment; filename=eduflow-pensiones.csv"})
 
@@ -385,7 +391,7 @@ def create_app(config=None):
                "pagado_PEN":fmt(sum(r["paid"] for r in rows))}
         try:
             summary=local_summary(model,facts)
-        except (OSError,URLError,ValueError,TypeError,AttributeError):
+        except (OSError,HTTPException,ValueError,TypeError,AttributeError):
             return render_template("insights.html",summary="No se pudo consultar el modelo local. Revise Ollama y el nombre del modelo."),502
         return render_template("insights.html",summary=summary)
 
