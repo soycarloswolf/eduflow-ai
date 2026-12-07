@@ -1,0 +1,6 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}EduFlow AI{% endblock %}</title><link rel="stylesheet" href="{{ url_for('static',filename='style.css') }}"></head>
+<body><header><a class="brand" href="{{ url_for('index') }}">EduFlow <span>AI</span></a><small>Gestión educativa · Beta</small>{% if g.user %}<div class="account">{{ g.user.username }} · {{ g.user.role }}<form method="post" action="{{ url_for('logout') }}"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="secondary">Cerrar sesión</button></form></div>{% endif %}</header>
+<main>{% for message in get_flashed_messages() %}<p class="notice" role="status">{{ message }}</p>{% endfor %}{% block content %}{% endblock %}</main>
+<footer>EduFlow AI · Software libre MIT · Prototipo local: use únicamente datos ficticios.</footer></body></html>
